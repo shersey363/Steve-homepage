@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#263b32">
+<link rel="manifest" href="./manifest.webmanifest">
+<title>Recipe Publisher</title>
+<style>
+:root{color-scheme:light;--ink:#263b32;--muted:#64736b;--paper:#fbfaf6;--line:#deded5;--accent:#355b49}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:#202820;font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:var(--ink);color:white;padding:22px max(20px,calc((100% - 900px)/2))}
+header h1{margin:0;font:600 1.55rem Georgia,serif}header p{margin:5px 0 0;color:#d6e0d9;font-size:.92rem}
+main{max-width:900px;margin:24px auto;padding:0 16px 60px}
+.panel{background:white;border:1px solid var(--line);border-radius:14px;padding:20px;margin:16px 0;box-shadow:0 2px 12px #17251a0a}
+h2{font:600 1.2rem Georgia,serif;color:var(--ink);margin:0 0 14px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+label{display:block;font-size:.86rem;font-weight:650;color:#35453b;margin:0 0 5px}
+input,textarea,select{width:100%;border:1px solid #c9cec7;border-radius:8px;padding:11px 12px;font:inherit;background:white;color:#202820}
+textarea{min-height:115px;resize:vertical}textarea.tall{min-height:190px}
+small,.hint{color:var(--muted);font-size:.82rem}
+.field{margin-bottom:13px}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+button{border:0;border-radius:9px;padding:11px 16px;font:650 .94rem system-ui;cursor:pointer;background:var(--accent);color:white}
+button.secondary{background:#edf1ed;color:var(--ink);border:1px solid #d5ddd6}
+button:disabled{opacity:.55;cursor:wait}
+.status{margin-top:12px;padding:10px 12px;border-radius:8px;background:#f0f3ef;color:#34463b;white-space:pre-wrap}
+.status.error{background:#fff0ec;color:#8c3021}
+.preview{border:1px solid var(--line);border-radius:10px;padding:18px;background:#fff;max-height:600px;overflow:auto}
+.preview h1{font: bold 2rem Georgia,serif;color:#263b32}.preview h2{margin-top:1.5em}.preview li{margin:.35em 0}
+details summary{cursor:pointer;font-weight:650;color:var(--ink)}
+footer{max-width:900px;margin:auto;padding:0 16px 28px;color:var(--muted);font-size:.8rem}
+@media(max-width:620px){.grid{grid-template-columns:1fr}main{margin-top:12px}.panel{padding:16px}}
+</style>
+</head>
+<body>
+<header><h1>Recipe Publisher</h1><p>Turn a shared recipe into a clean HTML page and publish it to your GitHub Pages site.</p></header>
+<main>
+<section class="panel">
+<h2>1. Add the recipe</h2>
+<p class="hint">Use Android's Share menu to send recipe text or a link here. A link alone may not include the recipe; paste the recipe text you have access to into the fields below.</p>
+<div class="field"><label for="title">Recipe title *</label><input id="title" placeholder="e.g. Sunday tomato sauce"></div>
+<div class="grid">
+ <div class="field"><label for="source">Source / recipe URL</label><input id="source" type="url" placeholder="https://..."></div>
+ <div class="field"><label for="credit">Source credit</label><input id="credit" placeholder="e.g. NYT Cooking"></div>
+</div>
+<div class="field"><label for="description">Short description (optional)</label><textarea id="description" placeholder="A few words about the recipe..."></textarea></div>
+<div class="grid">
+ <div class="field"><label for="servings">Yield / servings</label><input id="servings" placeholder="Serves 4"></div>
+ <div class="field"><label for="times">Prep / cook time</label><input id="times" placeholder="20 minutes + 1 hour"></div>
+</div>
+<div class="field"><label for="ingredients">Ingredients * (one per line)</label><textarea id="ingredients" class="tall" placeholder="2 tablespoons olive oil&#10;1 onion, finely chopped"></textarea></div>
+<div class="field"><label for="instructions">Instructions * (one step per paragraph or line)</label><textarea id="instructions" class="tall" placeholder="Heat the oven to 400 degrees.&#10;In a large bowl, combine..."></textarea></div>
+<div class="actions"><button id="previewBtn">Create preview</button><button class="secondary" id="downloadBtn">Download HTML</button></div>
+<div id="recipeStatus" class="status" hidden></div>
+</section>
+
+<section class="panel">
+<h2>2. Preview</h2>
+<div id="preview" class="preview"><p class="hint">Your formatted recipe preview will appear here.</p></div>
+</section>
+
+<section class="panel">
+<h2>3. Publish to GitHub</h2>
+<p class="hint">Create a fine-grained GitHub personal access token with access to this repository and <b>Contents: Read and write</b>. The token is kept only in this page's memory and is not saved or sent anywhere except GitHub's API.</p>
+<div class="grid">
+ <div class="field"><label for="repo">Repository (owner/name) *</label><input id="repo" value="shersey363/Steve-homepage"></div>
+ <div class="field"><label for="branch">Branch</label><input id="branch" value="main"></div>
+</div>
+<div class="grid">
+ <div class="field"><label for="folder">Folder in repository</label><input id="folder" value="" placeholder="(leave blank for site root)"></div>
+ <div class="field"><label for="filename">HTML filename (without .html)</label><input id="filename" placeholder="sunday-tomato-sauce"></div>
+</div>
+<div class="field"><label for="token">GitHub fine-grained token *</label><input id="token" type="password" autocomplete="off" placeholder="github_pat_..."></div>
+<div class="actions"><button id="publishBtn">Publish HTML to GitHub</button></div>
+<div id="publishStatus" class="status" hidden></div>
+</section>
+
+<section class="panel">
+<details><summary>Setup this app on your Android phone</summary>
+<ol>
+<li>Copy these app files into a folder in your GitHub Pages repository, for example <code>recipe-publisher/</code>.</li>
+<li>Commit and push the files. Open the folder's published Pages URL in Chrome on Android.</li>
+<li>In Chrome, open the menu and choose <b>Install app</b> or <b>Add to Home screen</b>.</li>
+<li>After installation, the app can appear in Android's Share sheet for shared links and text.</li>
+</ol>
+<p class="hint">GitHub Pages must serve the app over HTTPS. Share Target support depends on the browser and whether the app is installed.</p>
+</details>
+</section>
+</main>
+<footer>Recipe Publisher · Creates HTML from content you provide. Check source terms and copyright before publishing recipes publicly.</footer>
+<script>
+const $ = id => document.getElementById(id);
+let latestHtml = "";
+let latestSlug = "";
+
+function escapeHtml(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function slugify(s){return String(s||"recipe").normalize("NFKD").replace(/[^\w\s-]/g,"").trim().toLowerCase().replace(/[\s_-]+/g,"-").replace(/^-+|-+$/g,"")||"recipe";}
+function lines(s){return String(s||"").split(/\n+/).map(x=>x.trim()).filter(Boolean);}
+function collect(){
+ const r={title:$("title").value.trim(),source:$("source").value.trim(),credit:$("credit").value.trim(),description:$("description").value.trim(),servings:$("servings").value.trim(),times:$("times").value.trim(),ingredients:lines($("ingredients").value),instructions:lines($("instructions").value)};
+ if(!r.title||!r.ingredients.length||!r.instructions.length)throw new Error("Please enter a title, at least one ingredient, and at least one instruction.");
+ return r;
+}
+function makeHtml(r){
+ const esc=escapeHtml;
+ const meta=[r.servings,r.times].filter(Boolean).map(esc).join(" · ");
+ const source=r.source?`<p class="source">Source: ${r.source.match(/^https?:\/\//i)?`<a href="${esc(r.source)}" rel="noopener noreferrer">${esc(r.credit||r.source)}</a>`:esc(r.credit||r.source)}</p>`:(r.credit?`<p class="source">Source: ${esc(r.credit)}</p>`:"");
+ return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${esc(r.description)}"><title>${esc(r.title)}</title>
+<style>
+:root{color-scheme:light}*{box-sizing:border-box}body{margin:0;background:#f8f7f2;color:#252c26;font:17px/1.65 Georgia,serif}.wrap{max-width:760px;margin:40px auto;padding:36px;background:#fff;border:1px solid #e5e2d9;border-radius:12px}h1{font-size:clamp(2rem,6vw,3.1rem);line-height:1.12;color:#294537;margin:0 0 12px}.meta,.source{font:14px/1.5 system-ui,sans-serif;color:#68756c}.description{font-size:1.1rem;color:#505b52}h2{font:600 1.35rem system-ui,sans-serif;color:#294537;border-bottom:1px solid #e5e2d9;padding-bottom:8px;margin-top:32px}li{padding-left:5px;margin:8px 0}a{color:#315b48}@media(max-width:600px){.wrap{margin:0;padding:25px 20px;border:0;border-radius:0}}@media print{body{background:#fff}.wrap{margin:0;border:0;max-width:none;padding:0}}
+</style></head><body><main class="wrap"><h1>${esc(r.title)}</h1>${meta?`<p class="meta">${meta}</p>`:""}${r.description?`<p class="description">${esc(r.description).replace(/\n/g,"<br>")}</p>`:""}${source}
+<h2>Ingredients</h2><ul>${r.ingredients.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>
+<h2>Instructions</h2><ol>${r.instructions.map(x=>`<li>${esc(x)}</li>`).join("")}</ol>
+</main></body></html>`;
+}
+function showPreview(){
+ try{
+  const r=collect();latestHtml=makeHtml(r);latestSlug=slugify($("filename").value||r.title);
+  $("preview").innerHTML=latestHtml.replace(/^[\s\S]*?<body>/i,"").replace(/<\/body>[\s\S]*$/i,"");
+  $("recipeStatus").hidden=true;return true;
+ }catch(e){$("recipeStatus").hidden=false;$("recipeStatus").className="status error";$("recipeStatus").textContent=e.message;return false;}
+}
+$("previewBtn").addEventListener("click",showPreview);
+$("downloadBtn").addEventListener("click",()=>{
+ if(!latestHtml&&!showPreview())return;
+ const blob=new Blob([latestHtml],{type:"text/html;charset=utf-8"}),a=document.createElement("a");
+ a.href=URL.createObjectURL(blob);a.download=(latestSlug||"recipe")+".html";a.click();URL.revokeObjectURL(a.href);
+});
+function b64Utf8(s){const bytes=new TextEncoder().encode(s);let binary="";bytes.forEach(b=>binary+=String.fromCharCode(b));return btoa(binary);}
+async function github(path,method,body,token){
+ const res=await fetch("https://api.github.com/repos/"+path,{method,headers:{"Accept":"application/vnd.github+json","Authorization":"Bearer "+token,"X-GitHub-Api-Version":"2022-11-28","Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});
+ const data=await res.json().catch(()=>({}));
+ if(!res.ok)throw new Error(data.message||("GitHub returned HTTP "+res.status));
+ return data;
+}
+$("publishBtn").addEventListener("click",async()=>{
+ const btn=$("publishBtn"),status=$("publishStatus");
+ try{
+  if(!latestHtml&&!showPreview())return;
+  const repo=$("repo").value.trim(),token=$("token").value.trim(),branch=$("branch").value.trim()||"main";
+  if(!/^[^/\s]+\/[^/\s]+$/.test(repo))throw new Error("Enter the repository as owner/name.");
+  if(!token)throw new Error("Enter a GitHub token.");
+  const folder=$("folder").value.trim().replace(/^\/+|\/+$/g,"");
+  const filename=slugify($("filename").value||$("title").value)+".html";
+  const path=[folder,filename].filter(Boolean).join("/");
+  btn.disabled=true;btn.textContent="Publishing…";status.hidden=false;status.className="status";status.textContent="Checking the destination…";
+  let sha;
+  try{const existing=await github(repo+"/contents/"+path,"GET",null,token);sha=existing.sha;}catch(e){if(!String(e.message).includes("Not Found"))throw e;}
+  status.textContent="Uploading "+path+"…";
+  const payload={message:"Add recipe: "+$("title").value.trim(),content:b64Utf8(latestHtml),branch};
+  if(sha)payload.sha=sha;
+  const result=await github(repo+"/contents/"+path,"PUT",payload,token);
+  status.textContent="Published successfully.\nFile: "+path+"\nCommit: "+result.commit.sha.slice(0,7)+"\nGitHub: "+result.content.html_url;
+ }catch(e){status.hidden=false;status.className="status error";status.textContent="Could not publish: "+e.message+"\nCheck the repository, branch, token permissions, and whether GitHub Pages is enabled.";}
+ finally{btn.disabled=false;btn.textContent="Publish HTML to GitHub";}
+});
+
+// Android Share Target: the service worker redirects shared fields to this page as query parameters.
+const params=new URLSearchParams(location.search);
+if(params.has("sharedText")||params.has("sharedTitle")||params.has("sharedUrl")){
+ const sharedText=params.get("sharedText")||"",sharedTitle=params.get("sharedTitle")||"",sharedUrl=params.get("sharedUrl")||"";
+ if(sharedTitle&&!$("title").value)$("title").value=sharedTitle;
+ if(sharedUrl)$("source").value=sharedUrl;
+ if(sharedText){
+  const cleaned=sharedText.trim();
+  if(!$("title").value)$("title").value=sharedTitle||cleaned.split(/\n/)[0].slice(0,120);
+  if(!$("source").value){const match=cleaned.match(/https?:\/\/\S+/);if(match)$("source").value=match[0];}
+  if(!$("ingredients").value&&!$("instructions").value&&!/^https?:\/\//i.test(cleaned))$("ingredients").value=cleaned;
+ }
+ history.replaceState({},document.title,location.pathname);
+}
+if("serviceWorker" in navigator && location.protocol==="https:"){navigator.serviceWorker.register("./sw.js").catch(()=>{});}
+</script>
+</body></html>
