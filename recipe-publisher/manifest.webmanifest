@@ -2,7 +2,7 @@
   "name": "Recipe Publisher",
   "short_name": "Recipes",
   "description": "Convert shared recipe text into HTML and publish it to GitHub.",
-  "start_url": "/Steve-homepage/recipe-publisher/",
+  "start_url": "/Steve-homepage/recipe-publisher/index.html",
   "scope": "/Steve-homepage/recipe-publisher/",
   "display": "standalone",
   "background_color": "#fbfaf6",
