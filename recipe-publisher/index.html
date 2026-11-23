@@ -172,4 +172,42 @@ if(params.has("sharedText")||params.has("sharedTitle")||params.has("sharedUrl"))
 }
 if("serviceWorker" in navigator && location.protocol==="https:"){navigator.serviceWorker.register("./sw.js").catch(()=>{});}
 </script>
+ 
+<section class="panel" id="pasteImporter">
+<h2>Paste and Import Full Recipe</h2>
+<p>Paste the recipe text copied from Chrome below.</p>
+<textarea id="fullRecipeText" class="tall" placeholder="Paste complete recipe here..."></textarea>
+<div class="actions">
+<button type="button" id="importFullRecipe">Import into recipe fields</button>
+</div>
+<div id="importResult" class="status" hidden></div>
+</section>
+
+<script>
+document.getElementById("importFullRecipe").addEventListener("click", () => {
+  const text = document.getElementById("fullRecipeText").value;
+  const lines = text.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  const heading = s => /^(ingredients?)$/i.test(s);
+  const preparation = s => /^(preparation|instructions?|directions?|method|steps?)$/i.test(s);
+  const start = lines.findIndex(heading);
+  const end = lines.findIndex((s,i) => i > start && preparation(s));
+  const result = document.getElementById("importResult");
+
+  if (start < 0 || end <= start || end === lines.length - 1) {
+    result.hidden = false;
+    result.className = "status error";
+    result.textContent = "Could not find both recipe sections. Copy the recipe again, including the Ingredients and Preparation headings.";
+    return;
+  }
+
+  document.getElementById("ingredients").value =
+    lines.slice(start + 1, end).join("\n");
+  document.getElementById("instructions").value =
+    lines.slice(end + 1).join("\n");
+
+  result.hidden = false;
+  result.className = "status";
+  result.textContent = "Recipe imported. Please review both fields for completeness.";
+});
+</script>
 </body></html>
