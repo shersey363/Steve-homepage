@@ -210,4 +210,152 @@ document.getElementById("importFullRecipe").addEventListener("click", () => {
   result.textContent = "Recipe imported. Please review both fields for completeness.";
 });
 </script>
-</body></html>
+<section class="panel" id="pdfImporter">
+  <h2>4. Import Recipe from PDF</h2>
+  <p class="hint">
+    Select a NYT Cooking recipe PDF saved on your phone.
+    The app will extract the text and separate ingredients
+    from preparation instructions.
+  </p>
+
+  <div class="field">
+    <label for="recipePDF">Choose recipe PDF</label>
+    <input id="recipePDF" type="file" accept="application/pdf,.pdf">
+  </div>
+
+  <div class="actions">
+    <button type="button" id="extractPDF">Extract Recipe</button>
+  </div>
+
+  <div id="pdfStatus" class="status" hidden></div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+<script>
+document.getElementById("extractPDF").addEventListener("click", async () => {
+  const file = document.getElementById("recipePDF").files[0];
+  const status = document.getElementById("pdfStatus");
+  const button = document.getElementById("extractPDF");
+
+  function report(message, error = false) {
+    status.hidden = false;
+    status.className = error ? "status error" : "status";
+    status.textContent = message;
+  }
+
+  if (!file) {
+    report("Please select a PDF file first.", true);
+    return;
+  }
+
+  if (!window.pdfjsLib) {
+    report("PDF reader could not load. Check your internet connection and reload the app.", true);
+    return;
+  }
+
+  button.disabled = true;
+
+  try {
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+    report("Reading PDF...");
+
+    const buffer = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({data: buffer}).promise;
+
+    let allLines = [];
+
+    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+      const page = await pdf.getPage(pageNumber);
+      const content = await page.getTextContent();
+
+      const rows = [];
+
+      for (const item of content.items) {
+        if (!item.str || !item.str.trim()) continue;
+
+        const x = item.transform[4];
+        const y = item.transform[5];
+
+        let row = rows.find(r => Math.abs(r.y - y) < 3);
+
+        if (!row) {
+          row = {y, items: []};
+          rows.push(row);
+        }
+
+        row.items.push({x, text: item.str});
+      }
+
+      rows.sort((a,b) => b.y - a.y);
+
+      for (const row of rows) {
+        row.items.sort((a,b) => a.x - b.x);
+        const line = row.items.map(i => i.text).join(" ").trim();
+        if (line) allLines.push(line);
+      }
+    }
+
+    const text = allLines.join("\n");
+    const lines = text.split(/\r?\n/)
+      .map(s => s.trim())
+      .filter(Boolean);
+
+    const isIngredients = s =>
+      /^ingredients\s*$/i.test(s);
+
+    const isPreparation = s =>
+      /^(preparation|instructions?|directions?|method|steps?)\s*$/i.test(s);
+
+    const start = lines.findIndex(isIngredients);
+    const end = lines.findIndex((s,i) =>
+      i > start && isPreparation(s)
+    );
+
+    if (start < 0 || end < 0 || end <= start) {
+      report(
+        "The PDF text was readable, but the recipe sections could not be identified automatically. Please let me know so we can adjust the importer.",
+        true
+      );
+      return;
+    }
+
+    const ingredients = lines.slice(start + 1, end);
+    const instructions = lines.slice(end + 1);
+
+    if (!ingredients.length || !instructions.length) {
+      report("The PDF appears incomplete. Please check the file.", true);
+      return;
+    }
+
+    document.getElementById("ingredients").value =
+      ingredients.join("\n");
+
+    document.getElementById("instructions").value =
+      instructions.join("\n");
+
+    if (!document.getElementById("title").value) {
+      const possibleTitle = lines.slice(0, start)
+        .filter(s => !/^https?:\/\//i.test(s));
+      if (possibleTitle.length) {
+        document.getElementById("title").value =
+          possibleTitle[possibleTitle.length - 1];
+      }
+    }
+
+    report(
+      "Successfully extracted " + ingredients.length +
+      " ingredient lines and " + instructions.length +
+      " instruction lines. Please review the fields."
+    );
+
+  } catch (error) {
+    report("PDF extraction failed: " + error.message, true);
+  } finally {
+    button.disabled = false;
+  }
+});
+</script>
+ </body></html>
