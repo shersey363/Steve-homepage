@@ -232,6 +232,7 @@ document.getElementById("importFullRecipe").addEventListener("click", () => {
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 
+
 <script>
 document.getElementById("extractPDF").addEventListener("click", async () => {
   const file = document.getElementById("recipePDF").files[0];
@@ -270,7 +271,6 @@ document.getElementById("extractPDF").addEventListener("click", async () => {
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
       const page = await pdf.getPage(pageNumber);
       const content = await page.getTextContent();
-
       const rows = [];
 
       for (const item of content.items) {
@@ -298,25 +298,26 @@ document.getElementById("extractPDF").addEventListener("click", async () => {
       }
     }
 
-    const text = allLines.join("\n");
-    const lines = text.split(/\r?\n/)
+    const lines = allLines
       .map(s => s.trim())
       .filter(Boolean);
 
-    const isIngredients = s =>
-      /^ingredients\s*$/i.test(s);
+    // Ignore spaces and punctuation in headings.
+    const clean = s => s.toLowerCase().replace(/[^a-z]/g, "");
 
-    const isPreparation = s =>
-      /^(preparation|instructions?|directions?|method|steps?)\s*$/i.test(s);
+    const start = lines.findIndex(s =>
+      clean(s).includes("ingredients")
+    );
 
-    const start = lines.findIndex(isIngredients);
-    const end = lines.findIndex((s,i) =>
-      i > start && isPreparation(s)
+    const end = lines.findIndex((s, i) =>
+      i > start &&
+      ["preparation", "instructions", "directions", "method", "steps"]
+        .includes(clean(s))
     );
 
     if (start < 0 || end < 0 || end <= start) {
       report(
-        "The PDF text was readable, but the recipe sections could not be identified automatically. Please let me know so we can adjust the importer.",
+        "The PDF was readable, but its recipe headings could not be identified. Please let me know.",
         true
       );
       return;
@@ -339,6 +340,7 @@ document.getElementById("extractPDF").addEventListener("click", async () => {
     if (!document.getElementById("title").value) {
       const possibleTitle = lines.slice(0, start)
         .filter(s => !/^https?:\/\//i.test(s));
+
       if (possibleTitle.length) {
         document.getElementById("title").value =
           possibleTitle[possibleTitle.length - 1];
@@ -346,9 +348,7 @@ document.getElementById("extractPDF").addEventListener("click", async () => {
     }
 
     report(
-      "Successfully extracted " + ingredients.length +
-      " ingredient lines and " + instructions.length +
-      " instruction lines. Please review the fields."
+      "Recipe text extracted. Please review the ingredients and instructions for accuracy."
     );
 
   } catch (error) {
@@ -357,5 +357,7 @@ document.getElementById("extractPDF").addEventListener("click", async () => {
     button.disabled = false;
   }
 });
+</script>
+
 </script>
  </body></html>
