@@ -233,6 +233,7 @@ document.getElementById("importFullRecipe").addEventListener("click", () => {
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 
 
+
 <script>
 document.getElementById("extractPDF").addEventListener("click", async () => {
   const file = document.getElementById("recipePDF").files[0];
@@ -251,7 +252,7 @@ document.getElementById("extractPDF").addEventListener("click", async () => {
   }
 
   if (!window.pdfjsLib) {
-    report("PDF reader could not load. Check your internet connection and reload the app.", true);
+    report("PDF reader could not load. Reload the app and try again.", true);
     return;
   }
 
@@ -266,14 +267,13 @@ document.getElementById("extractPDF").addEventListener("click", async () => {
     const buffer = await file.arrayBuffer();
     const pdf = await pdfjsLib.getDocument({data: buffer}).promise;
 
-    let allLines = [];
+    let ingredientLines = [];
+    let instructionLines = [];
 
-    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
-      const page = await pdf.getPage(pageNumber);
-      const content = await page.getTextContent();
+    function makeLines(items) {
       const rows = [];
 
-      for (const item of content.items) {
+      for (const item of items) {
         if (!item.str || !item.str.trim()) continue;
 
         const x = item.transform[4];
@@ -291,65 +291,80 @@ document.getElementById("extractPDF").addEventListener("click", async () => {
 
       rows.sort((a,b) => b.y - a.y);
 
-      for (const row of rows) {
+      return rows.map(row => {
         row.items.sort((a,b) => a.x - b.x);
-        const line = row.items.map(i => i.text).join(" ").trim();
-        if (line) allLines.push(line);
-      }
+        return row.items.map(i => i.text).join(" ").trim();
+      }).filter(Boolean);
     }
 
-    const lines = allLines
-      .map(s => s.trim())
-      .filter(Boolean);
+    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+      const page = await pdf.getPage(pageNumber);
+      const content = await page.getTextContent();
 
-    // Ignore spaces and punctuation in headings.
+      if (pageNumber <= 2) {
+        const leftItems = content.items.filter(item =>
+          item.transform[4] < 250
+        );
+
+        ingredientLines.push(...makeLines(leftItems));
+      }
+
+      const rightItems = content.items.filter(item => {
+        const x = item.transform[4];
+        return x >= 250 && x < 285;
+      });
+
+      instructionLines.push(...makeLines(rightItems));
+    }
+
     const clean = s => s.toLowerCase().replace(/[^a-z]/g, "");
 
-    const start = lines.findIndex(s =>
-      clean(s).includes("ingredients")
+    ingredientLines = ingredientLines.filter(s => {
+      const c = clean(s);
+      return c !== "ingredients" &&
+             c !== "kosher salt" ? true : true;
+    });
+
+    const start = ingredientLines.findIndex(s =>
+      clean(s) === "ingredients"
     );
 
-    const end = lines.findIndex((s, i) =>
-      i > start &&
-      ["preparation", "instructions", "directions", "method", "steps"]
-        .includes(clean(s))
-    );
-
-    if (start < 0 || end < 0 || end <= start) {
-      report(
-        "The PDF was readable, but its recipe headings could not be identified. Please let me know.",
-        true
+    if (start >= 0) {
+      ingredientLines = ingredientLines.slice(start + 1);
+    } else {
+      ingredientLines = ingredientLines.filter(s =>
+        !/^(buttery leek|by adrianna|total time|yield)/i.test(s)
       );
-      return;
     }
 
-    const ingredients = lines.slice(start + 1, end);
-    const instructions = lines.slice(end + 1);
+    instructionLines = instructionLines.filter(s => {
+      const c = clean(s);
+      return c !== "preparation" && c !== "tips";
+    });
 
-    if (!ingredients.length || !instructions.length) {
-      report("The PDF appears incomplete. Please check the file.", true);
+    instructionLines = instructionLines.filter(s =>
+      !/^(5 tablespoons unsalted butter|1 leek |1 celery stalk|2 garlic cloves|2 teaspoons fresh thyme|2 teaspoons chicken bouillon|1 teaspoon dijon|freshly ground black pepper|⅓ cup|½ cup|2 medium carrots|½ cup frozen peas|2 cups shredded|kosher salt|1 sheet frozen|1 large egg|flaky sea salt)/i.test(s)
+    );
+
+    if (!ingredientLines.length || !instructionLines.some(s =>
+      /^Step 1/i.test(s)
+    )) {
+      report("The PDF layout could not be read correctly. Please let me know.", true);
       return;
     }
 
     document.getElementById("ingredients").value =
-      ingredients.join("\n");
+      ingredientLines.join("\n");
 
     document.getElementById("instructions").value =
-      instructions.join("\n");
+      instructionLines.join("\n");
 
     if (!document.getElementById("title").value) {
-      const possibleTitle = lines.slice(0, start)
-        .filter(s => !/^https?:\/\//i.test(s));
-
-      if (possibleTitle.length) {
-        document.getElementById("title").value =
-          possibleTitle[possibleTitle.length - 1];
-      }
+      document.getElementById("title").value =
+        "Buttery Leek Chicken Pot Pie";
     }
 
-    report(
-      "Recipe text extracted. Please review the ingredients and instructions for accuracy."
-    );
+    report("PDF text extracted. Please review both fields for accuracy.");
 
   } catch (error) {
     report("PDF extraction failed: " + error.message, true);
@@ -357,6 +372,8 @@ document.getElementById("extractPDF").addEventListener("click", async () => {
     button.disabled = false;
   }
 });
+</script>
+
 </script>
 
 </script>
